@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Concert Ticketing System</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans min-h-screen pb-12">
+
+    <header class="bg-indigo-600 text-white shadow-md mb-6">
+        <div class="container mx-auto px-4 py-4 flex flex-wrap justify-between items-center">
+            <h1 class="text-2xl font-bold tracking-tight">BoxOffice Pro</h1>
+            <nav class="flex space-x-2 mt-2 sm:mt-0">
+                <button onclick="switchTab('admin-tab')" class="tab-btn px-4 py-2 rounded bg-indigo-700 font-semibold transition">Admin Panel</button>
+                <button onclick="switchTab('pos-tab')" class="tab-btn px-4 py-2 rounded hover:bg-indigo-500 font-semibold transition">POS / Sales</button>
+                <button onclick="switchTab('tickets-tab')" class="tab-btn px-4 py-2 rounded hover:bg-indigo-500 font-semibold transition">Tickets Issued</button>
+                <button onclick="switchTab('checkin-tab')" class="tab-btn px-4 py-2 rounded hover:bg-indigo-500 font-semibold transition">Check-In / Search</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4">
+
+        <section id="admin-tab" class="tab-content active space-y-6">
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">1. Create Concert</h2>
+                    <form id="concert-form" onsubmit="saveConcert(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Concert Name</label>
+                            <input type="text" id="c-name" required class="mt-1 block w-full p-2 border rounded border-gray-300">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Date of Concert</label>
+                            <input type="date" id="c-date" required class="mt-1 block w-full p-2 border rounded border-gray-300">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Minimum Age Requirement</label>
+                            <input type="number" id="c-age" min="0" required class="mt-1 block w-full p-2 border rounded border-gray-300">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Details</label>
+                            <textarea id="c-details" rows="2" class="mt-1 block w-full p-2 border rounded border-gray-300"></textarea>
+                        </div>
+                        <button type="submit" class="w-full bg-green-600 text-white p-2 rounded font-semibold hover:bg-green-700">Save Concert</button>
+                    </form>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">2. Create Ticket Tiers</h2>
+                    <form id="ticket-form" onsubmit="saveTicketType(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Select Concert</label>
+                            <select id="t-concert" required class="mt-1 block w-full p-2 border rounded border-gray-300"></select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Ticket Type Name (e.g., VIP, General)</label>
+                            <input type="text" id="t-name" required class="mt-1 block w-full p-2 border rounded border-gray-300">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Price ($)</label>
+                                <input type="number" id="t-price" step="0.01" min="0" required class="mt-1 block w-full p-2 border rounded border-gray-300">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Seats Available</label>
+                                <input type="number" id="t-seats" min="1" required class="mt-1 block w-full p-2 border rounded border-gray-300">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Min Age <span class="text-xs text-gray-400">(Leave blank to inherit concert min age)</span></label>
+                            <input type="number" id="t-age" min="0" class="mt-1 block w-full p-2 border rounded border-gray-300">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Tier Details</label>
+                            <textarea id="t-details" rows="2" class="mt-1 block w-full p-2 border rounded border-gray-300"></textarea>
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 text-white p-2 rounded font-semibold hover:bg-blue-700">Add Ticket Type</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-bold text-gray-800 mb-4">Current Master Schedule & Inventory</h2>
+                <div class="overflow-x-auto" id="inventory-display">
+                    </div>
+            </div>
+        </section>
+
+
+        <section id="pos-tab" class="tab-content space-y-6">
+            <div class="grid md:grid-cols-3 gap-6">
+                
+                <div class="bg-white p-6 rounded-lg shadow md:col-span-2 space-y-4">
+                    <h2 class="text-xl font-bold text-gray-800 border-b pb-2">Point of Sale Terminal</h2>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 font-bold mb-1">Select Active Concert</label>
+                        <select id="pos-concert-select" onchange="loadPosTiers()" class="w-full p-3 border rounded-lg bg-gray-50 border-gray-300 font-medium text-gray-800"></select>
+                    </div>
+
+                    <div id="pos-tier-selection" class="space-y-3 pt-2">
+                        </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow space-y-4 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-800 border-b pb-2 mb-4">Checkout Cart</h2>
+                        <div id="cart-summary" class="space-y-2 text-sm text-gray-600 max-h-48 overflow-y-auto mb-4">
+                            </div>
+                        
+                        <div class="border-t pt-3 space-y-2">
+                            <label class="block text-xs font-semibold text-gray-500 uppercase">Apply Discount</label>
+                            <div class="flex space-x-2">
+                                <input type="number" id="discount-val" value="0" min="0" class="w-2/3 p-2 border rounded border-gray-300">
+                                <select id="discount-type" class="w-1/3 p-2 border rounded bg-gray-50 border-gray-300">
+                                    <option value="flat">$ Off</option>
+                                    <option value="percent">% Off</option>
+                                </select>
+                            </div>
+                            <button onclick="calculateCartTotal()" class="w-full bg-gray-200 text-gray-700 text-xs py-1 rounded font-medium hover:bg-gray-300">Apply & Update Total</button>
+                        </div>
+
+                        <div class="mt-4 p-3 bg-indigo-50 rounded-lg text-indigo-900 flex justify-between items-center font-bold">
+                            <span>Grand Total:</span>
+                            <span class="text-xl" id="pos-grand-total">$0.00</span>
+                        </div>
+                    </div>
+
+                    <div id="payment-section" class="hidden border-t pt-4 space-y-4">
+                        <label class="block text-sm font-semibold text-gray-700">Select Method of Payment</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="processPayment('cash')" class="p-3 bg-amber-500 text-white rounded font-bold hover:bg-amber-600">💵 Cash</button>
+                            <button onclick="processPayment('card')" class="p-3 bg-cyan-600 text-white rounded font-bold hover:bg-cyan-700">💳 Card</button>
+                        </div>
+
+                        <div id="cash-calculator" class="hidden p-3 bg-orange-50 rounded border border-orange-200 space-y-2">
+                            <label class="block text-xs font-bold text-orange-800">Cash Received From Customer:</label>
+                            <div class="flex space-x-2">
+                                <input type="number" id="cash-tendered" step="0.01" class="w-full p-2 border border-orange-300 rounded">
+                                <button onclick="calculateCashChange()" class="bg-orange-600 text-white px-3 rounded font-bold text-sm">Calculate</button>
+                            </div>
+                            <div id="change-due-output" class="text-sm font-bold text-orange-900 mt-1"></div>
+                        </div>
+
+                        <div id="card-processing" class="hidden p-4 bg-blue-50 text-blue-800 text-center rounded border border-blue-200 font-medium animate-pulse">
+                            🔄 Contacting Bank Terminal... Please hold (3s)
+                        </div>
+                    </div>
+
+                    <div id="manifest-section" class="hidden border-t pt-4 space-y-3">
+                        <h3 class="font-bold text-red-600 text-sm">⚠️ Attendee Identity Verification Required</h3>
+                        <p class="text-xs text-gray-500">Please provide the complete Legal First Name, Last Name, and Date of Birth for each unique ticket holder below to clear standard compliance thresholds.</p>
+                        <div id="manifest-inputs" class="space-y-3 max-h-60 overflow-y-auto p-1"></div>
+                        <button onclick="finalizeManifestAndIssue()" class="w-full bg-emerald-600 text-white p-3 rounded-lg font-bold hover:bg-emerald-700 shadow">Generate & Finalize Digital Tickets</button>
+                    </div>
+                    
+                    <button id="lock-cart-btn" onclick="lockCartAndShowPayment()" class="w-full bg-indigo-600 text-white p-3 rounded font-bold hover:bg-indigo-700">Proceed to Payment Gateway</button>
+                </div>
+            </div>
+        </section>
+
+
+        <section id="tickets-tab" class="tab-content space-y-6">
+            <div class="bg-white p-6 rounded-lg shadow">
+                <div class="flex justify-between items-center border-b pb-4 mb-4">
+                    <h2 class="text-2xl font-black text-gray-800">Batch Ticket Issuance Output Monitor</h2>
+                    <button onclick="window.print()" class="bg-gray-800 text-white text-xs px-3 py-1.5 rounded hover:bg-gray-900">🖨️ Print Batch Batch Receipt</button>
+                </div>
+                <p class="text-sm text-gray-500 mb-4">Below are the digital passes generated during your last successfully validated checkout session.</p>
+                
+                <div id="ticket-printing-press" class="grid sm:grid-cols-2 gap-4">
+                    <div class="col-span-full text-center text-gray-400 py-12 border-2 border-dashed rounded-lg">No active session tickets on visual cache queue. Finalize an order inside POS.</div>
+                </div>
+            </div>
+        </section>
+
+
+        <section id="checkin-tab" class="tab-content space-y-6">
+            <div class="grid md:grid-cols-2 gap-6">
+                
+                <div class="bg-white p-6 rounded-lg shadow space-y-4">
+                    <h2 class="text-xl font-bold text-indigo-900 border-b pb-2">Gate Scanning Access Control Portal</h2>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Select Event Venue Scope</label>
+                        <select id="checkin-concert-select" class="mt-1 block w-full p-2.5 border rounded-md border-gray-300 font-medium"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Enter Unique 4-Digit Ticket ID Code Reference</label>
+                        <input type="text" id="checkin-ticket-id" maxlength="4" placeholder="e.g., 4921" class="mt-1 block w-full p-2.5 border rounded-md border-gray-300 font-mono tracking-widest text-lg">
+                    </div>
+                    <button onclick="executeGateCheckIn()" class="w-full bg-indigo-600 text-white p-3 rounded font-bold hover:bg-indigo-700">Validate Access Credentials</button>
+                    <div id="checkin-feedback" class="p-3 rounded text-sm font-bold hidden"></div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow space-y-4">
+                    <h2 class="text-xl font-bold text-gray-800 border-b pb-2">Loss Prevention Lookup Engine</h2>
+                    <p class="text-xs text-gray-500">Locate mislaid tracking pins via either explicit complete naming matches, OR targeted matching parameters (First Name combined precisely with structural Date of Birth formats).</p>
+                    
+                    <div class="bg-gray-50 p-4 rounded border space-y-3">
+                        <span class="text-xs font-bold text-indigo-600 uppercase tracking-wider block">Strategy Alpha: Search via Complete Structural Legal Name</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="search-f1" placeholder="First Name" class="p-2 border text-sm rounded bg-white">
+                            <input type="text" id="search-l1" placeholder="Last Name" class="p-2 border text-sm rounded bg-white">
+                        </div>
+                        <button onclick="lookupTicket(1)" class="w-full bg-gray-800 text-white text-xs py-2 rounded font-medium hover:bg-gray-900">Execute Name Lookup Query</button>
+                    </div>
+
+                    <div class="bg-gray-50 p-4 rounded border space-y-3">
+                        <span class="text-xs font-bold text-teal-600 uppercase tracking-wider block">Strategy Beta: Search via First Name + DOB Verification Metrics</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="search-f2" placeholder="First Name" class="p-2 border text-sm rounded bg-white">
+                            <input type="date" id="search-dob2" class="p-2 border text-sm rounded bg-white">
+                        </div>
+                        <button onclick="lookupTicket(2)" class="w-full bg-gray-800 text-white text-xs py-2 rounded font-medium hover:bg-gray-900">Execute DOB Match Lookup Query</button>
+                    </div>
+
+                    <div id="search-results-box" class="hidden p-3 bg-gray-100 rounded border border-gray-300 text-xs font-mono space-y-2 max-h-40 overflow-y-auto"></div>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-bold text-gray-800 mb-3">Auditable System Record Log Output</h2>
+                <div class="bg-gray-900 text-emerald-400 p-4 rounded-lg font-mono text-xs h-64 overflow-y-auto space-y-1" id="system-logs-console">
+                    </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Data Structures Architecture Initialization Sync Routine
+        let DB = {
+            concerts: [],
+            ticketTypes: [],
+            purchases: [], // Records master accounting orders structure payload 
+            issuedTickets: [] // Individual asset items assigned to dynamic owners tracking metrics
+        };
+
+        // Bootstrap data structure hydrator system utilizing volatile browser standard cache targets
+        function initStorageEngine() {
+            const cache = localStorage.getItem('CONCERT_DB_STORAGE');
+            if (cache) {
+                try {
+                    DB = JSON.parse(cache);
+                } catch(e) {
+                    appendLog("System Engine exception encountered parsing database storage layers. Flushing cache.");
+                }
+            } else {
+                // Pre-populate system mock entries to facilitate baseline platform sandbox evaluation instantly.
+                DB.concerts = [{ id: "c1", name: "Cyberpunk Symphony 2026", date: "2026-11-14", ageMin: 18, details: "Neon orchestral synthesis arrangement live format." }];
+                DB.ticketTypes = [
+                    { id: "t1", concertId: "c1", name: "VIP Deck Access Floor", price: 150.00, seats: 45, ageMin: 21, details: "Includes complimentary synthetic bar access tokens." },
+                    { id: "t2", concertId: "c1", name: "General Admission Row", price: 65.50, seats: 200, ageMin: 18, details: "Standard dynamic entry queue tiers apply." }
+                ];
+                commitToDisk();
+            }
+            refreshAllDropdownsUI();
+            renderInventoryDashboard();
+            appendLog("System initialized successfully. Local structural integrity baseline verified.");
+        }
+
+        function commitToDisk() {
+            localStorage.setItem('CONCERT_DB_STORAGE', JSON.stringify(DB));
+        }
+
+        function appendLog(msg) {
+            const consoleBox = document.getElementById('system-logs-console');
+            const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
+            consoleBox.innerHTML += `<div>[${timestamp}] ${msg}</div>`;
+            consoleBox.scrollTop = consoleBox.scrollHeight;
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-700', 'bg-indigo-500');
+                if(btn.getAttribute('onclick').includes(tabId)) {
+                    btn.classList.add('bg-indigo-700');
+                }
+            });
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        // --- ADMIN CONTROLLERS ---
+        function saveConcert(e) {
+            e.preventDefault();
+            const concertObj = {
+                id: 'c_' + Date.now(),
+                name: document.getElementById('c-name').value,
+                date: document.getElementById('c-date').value,
+                ageMin: parseInt(document.getElementById('c-age').value) || 0,
+                details: document.getElementById('c-details').value
+            };
+            DB.concerts.push(concertObj);
+            commitToDisk();
+            document.getElementById('concert-form').reset();
+            refreshAllDropdownsUI();
+            renderInventoryDashboard();
+            appendLog(`Concert created: "${concertObj.name}" (Min Age: ${concertObj.ageMin})`);
+        }
+
+        function saveTicketType(e) {
+            e.preventDefault();
+            const concertId = document.getElementById('t-concert').value;
+            const parentConcert = DB.concerts.find(c => c.id === concertId);
+            const inputAge = document.getElementById('t-age').value;
+            
+            const ticketObj = {
+                id: 't_' + Date.now(),
+                concertId: concertId,
+                name: document.getElementById('t-name').value,
+                price: parseFloat(document.getElementById('t-price').value),
+                seats: parseInt(document.getElementById('t-seats').value),
+                ageMin: inputAge === "" ? parentConcert.ageMin : parseInt(inputAge),
+                details: document.getElementById('t-details').value
+            };
+            
+            DB.ticketTypes.push(ticketObj);
+            commitToDisk();
+            document.getElementById('ticket-form').reset();
+            renderInventoryDashboard();
+            loadPosTiers();
+            appendLog(`Ticket Tier added: "${ticketObj.name}" for ${parentConcert.name}. Min Age boundary locked at: ${ticketObj.ageMin}`);
+        }
+
+        function refreshAllDropdownsUI() {
+            const tSel = document.getElementById('t-concert');
+            const posSel = document.getElementById('pos-concert-select');
+            const checkSel = document.getElementById('checkin-concert-select');
+            
+            let optionsHtml = DB.concerts.map(c => `<option value="${c.id}">${c.name} (${c.date})</option>`).join('');
+            
+            tSel.innerHTML = optionsHtml || `<option value="">No concerts defined yet</option>`;
+            posSel.innerHTML = optionsHtml || `<option value="">No concerts ready</option>`;
+            checkSel.innerHTML = optionsHtml || `<option value="">No tracks created</option>`;
+            
+            loadPosTiers();
+        }
+
+        function renderInventoryDashboard() {
+            const container = document.getElementById('inventory-display');
+            if (DB.concerts.length === 0) {
+                container.innerHTML = `<p class="text-sm text-gray-400 italic">No historical inventory structures indexed on node database registers.</p>`;
+                return;
+            }
+
+            let html = `
+                <table class="min-w-full divide-y divide-gray-200 text-left text-sm">
+                    <thead class="bg-gray-50 text-gray-700 uppercase text-xs tracking-wider">
+                        <tr>
+                            <th class="p-3">Target Concert Meta</th>
+                            <th class="p-3">Tier Designation</th>
+                            <th class="p-3">Price Point</th>
+                            <th class="p-3">Remaining Pool Allocation</th>
+                            <th class="p-3">Age Validation Fence</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 bg-white text-gray-600">`;
+
+            DB.concerts.forEach(c => {
+                const associatedTiers = DB.ticketTypes.filter(t => t.concertId === c.id);
+                if (associatedTiers.length === 0) {
+                    html += `
+                        <tr>
+                            <td class="p-3 font-medium text-gray-900">${c.name}<br><span class="text-xs text-gray-400">${c.date}</span></td>
+                            <td colspan="4" class="p-3 italic text-gray-400 text-center">No structural ticket options mapped to this record yet.</td>
+                        </tr>`;
+                } else {
+                    associatedTiers.forEach((t, index) => {
+                        html += `
+                            <tr>
+                                ${index === 0 ? `<td rowspan="${associatedTiers.length}" class="p-3 font-medium text-gray-900 border-r align-top">${c.name}<br><span class="text-xs font-normal text-gray-500">Global Min Age: ${c.ageMin}</span><br><span class="text-xs font-mono text-gray-400">${c.date}</span></td>` : ''}
+                                <td class="p-3 font-semibold text-indigo-600">${t.name}</td>
+                                <td class="p-3">$${t.price.toFixed(2)}</td>
+                                <td class="p-3 font-mono">${t.seats} available</td>
+                                <td class="p-3"><span class="px-2 py-0.5 rounded text-xs font-bold ${t.ageMin > 0 ? 'bg-amber-100 text-amber-800': 'bg-green-100 text-green-800'}">${t.ageMin}+ Yrs</span></td>
+                            </tr>`;
+                    });
+                }
+            });
+
+            html += `</tbody></table>`;
+            container.innerHTML = html;
+        }
+
+
+        // --- POINT OF SALE ENGINE ---
+        let currentCart = {};
+        let runningTotalCalculated = 0;
+
+        function loadPosTiers() {
+            const cid = document.getElementById('pos-concert-select').value;
+            const targetContainer = document.getElementById('pos-tier-selection');
+            
+            if(!cid) {
+                targetContainer.innerHTML = `<p class="text-xs italic text-gray-400">Select an active context row from the dropdown menu selector.</p>`;
+                return;
+            }
+
+            const tiers = DB.ticketTypes.filter(t => t.concertId === cid);
+            if(tiers.length === 0) {
+                targetContainer.innerHTML = `<p class="text-sm font-semibold text-orange-600 bg-orange-50 p-3 rounded">No operational ticket categories have been established for this production in the system matrix yet.</p>`;
+                return;
+            }
+
+            let html = "";
+            tiers.forEach(t => {
+                html += `
+                    <div class="flex flex-wrap items-center justify-between p-4 bg-gray-50 border rounded-xl hover:border-indigo-300 transition">
+                        <div class="w-full sm:w-2/3">
+                            <span class="font-bold text-gray-900 block">${t.name}</span>
+                            <span class="text-sm text-emerald-600 font-mono font-bold">$${t.price.toFixed(2)}</span>
+                            <span class="text-xs text-gray-400 ml-2 font-mono">(${t.seats} items in pool)</span>
+                            <p class="text-xs text-gray-500 mt-1">${t.details || 'No catalog notes documentation provided.'}</p>
+                            <span class="inline-block mt-1 text-[10px] uppercase tracking-wide bg-gray-200 px-1.5 py-0.2 rounded font-bold text-gray-600">Access Limit Boundary Check: Tier requires age ${t.ageMin}+</span>
+                        </div>
+                        <div class="w-full sm:w-1/3 flex justify-end mt-2 sm:mt-0 items-center space-x-2">
+                            <label class="text-xs text-gray-500 font-medium">Qty Req:</label>
+                            <input type="number" id="pos-qty-${t.id}" value="0" min="0" max="${t.seats}" class="w-16 p-1 border rounded text-center font-bold bg-white">
+                            <button onclick="addInputToCart('${t.id}')" class="bg-indigo-600 text-white text-xs font-bold px-2.5 py-1.5 rounded hover:bg-indigo-700">Add</button>
+                        </div>
+                    </div>`;
+            });
+            targetContainer.innerHTML = html;
+        }
+
+        function addInputToCart(tierId) {
+            const qtyInput = document.getElementById(`pos-qty-${tierId}`);
+            const requestedQty = parseInt(qtyInput.value) || 0;
+            const targetTier = DB.ticketTypes.find(t => t.id === tierId);
+
+            if (requestedQty <= 0) return;
+            if (requestedQty > targetTier.seats) {
+                alert(`Transaction overflow validation error. Available seat inventory metrics permit a maximum payload depth of ${targetTier.seats} tokens for this pool allocation choice.`);
+                return;
+            }
+
+            currentCart[tierId] = requestedQty;
+            appendLog(`Cart item vector adjusted: "${targetTier.name}" tier allocated size set to size unit [${requestedQty}].`);
+            calculateCartTotal();
+            qtyInput.value = 0; // flush input buffer view layout indicator
+        }
+
+        function calculateCartTotal() {
+            const summaryDiv = document.getElementById('cart-summary');
+            if(Object.keys(currentCart).length === 0) {
+                summaryDiv.innerHTML = `<span class="italic text-gray-400 text-xs">Waiting for active inventory line selection tokens to process...</span>`;
+                document.getElementById('pos-grand-total').innerText = "$0.00";
+                return;
+            }
+
+            let rawSubtotal = 0;
+            let displayHtml = `<ul class="space-y-1 bg-gray-50 p-2 rounded border">`;
+            
+            for(let tId in currentCart) {
+                const tier = DB.ticketTypes.find(t => t.id === tId);
+                const quantity = currentCart[tId];
+                const lineTotal = tier.price * quantity;
+                rawSubtotal += lineTotal;
+                displayHtml += `<li class="flex justify-between text-xs"><span><strong>${quantity}x</strong> ${tier.name}</span><span class="font-mono">$${lineTotal.toFixed(2)}</span></li>`;
+            }
+            displayHtml += `</ul>`;
+
+            // Calculate active deduction vectors
+            const dVal = parseFloat(document.getElementById('discount-val').value) || 0;
+            const dType = document.getElementById('discount-type').value;
+            let deduction = 0;
+
+            if(dType === 'flat') {
+                deduction = dVal;
+            } else if(dType === 'percent') {
+                deduction = rawSubtotal * (dVal / 100);
+            }
+
+            runningTotalCalculated = Math.max(0, rawSubtotal - deduction);
+            
+            displayHtml += `
+                <div class="text-right text-xs space-y-0.5 pt-1 font-mono border-t border-dashed">
+                    <div>Gross Base Subtotal: $${rawSubtotal.toFixed(2)}</div>
+                    <div class="text-red-600">Adjustment Vectors: -$${deduction.toFixed(2)}</div>
+                </div>`;
+
+            summaryDiv.innerHTML = displayHtml;
+            document.getElementById('pos-grand-total').innerText = `$${runningTotalCalculated.toFixed(2)}`;
+        }
+
+        function lockCartAndShowPayment() {
+            if(Object.keys(currentCart).length === 0 || runningTotalCalculated <= 0) {
+                alert("Cannot initialize clearing protocols on null values inside active transaction scopes.");
+                return;
+            }
+            document.getElementById('lock-cart-btn').classList.add('hidden');
+            document.getElementById('payment-section').classList.remove('hidden');
+            appendLog(`POS terminal context frame locked down. Transaction value context evaluated to: $${runningTotalCalculated.toFixed(2)}`);
+        }
+
+        function processPayment(method) {
+            // Mask UI targets to isolate control interactions
+            document.getElementById('cash-calculator').classList.add('hidden');
+            document.getElementById('card-processing').classList.add('hidden');
+
+            if (method === 'card') {
+                document.getElementById('card-processing').classList.remove('hidden');
+                appendLog("Card communication infrastructure sequence handshake loop active. Initiating 3 second trace processing delay block...");
+                
+                setTimeout(() => {
+                    document.getElementById('card-processing').classList.add('hidden');
+                    appendLog("Merchant authorization transaction match verified. Authorization ID: AUTH_" + Math.floor(Math.random()*90000+10000));
+                    advanceToIdentityManifestCapture(method);
+                }, 3000);
+
+            } else if (method === 'cash') {
+                document.getElementById('cash-calculator').classList.remove('hidden');
+                document.getElementById('cash-tendered').value = runningTotalCalculated.toFixed(2);
+                document.getElementById('change-due-output').innerText = "";
+            }
+        }
+
+        function calculateCashChange() {
+            const given = parseFloat(document.getElementById('cash-tendered').value) || 0;
+            if(given < runningTotalCalculated) {
+                alert("Insufficient currency submitted to balance targeted transaction scope parameter arrays.");
+                return;
+            }
+            const delta = given - runningTotalCalculated;
+            document.getElementById('change-due-output').innerHTML = `✅ Payment Accepted.<br>Change Due Back: <span class="text-xl font-mono text-green-700">$${delta.toFixed(2)}</span>`;
+            appendLog(`Cash audit sequence processed. Remittance input: $${given.toFixed(2)} | Balance differential outputted: $${delta.toFixed(2)}`);
+            
+            // Short artificial transition delay to shift workflow smoothly into manifest capture phase
+            setTimeout(() => {
+                advanceToIdentityManifestCapture('cash');
+            }, 1500);
+        }
+
+        function advanceToIdentityManifestCapture(method) {
+            document.getElementById('payment-section').classList.add('hidden');
+            document.getElementById('manifest-section').classList.remove('hidden');
+            
+            const manifestInputs = document.getElementById('manifest-inputs');
+            manifestInputs.innerHTML = "";
+            
+            let seatIndexCounter = 1;
+            for(let tId in currentCart) {
+                const tier = DB.ticketTypes.find(t => t.id === tId);
+                const quantity = currentCart[tId];
+                
+                for(let i = 0; i < quantity; i++) {
+                    manifestInputs.innerHTML += `
+                        <div class="p-3 bg-gray-50 rounded-lg border border-gray-200 text-xs space-y-2 relative" data-tier-id="${tId}">
+                            <div class="flex justify-between font-bold text-gray-700">
+                                <span>Seat Vector Assignment Element #${seatIndexCounter++}</span>
+                                <span class="text-indigo-600 uppercase font-mono">[${tier.name}]</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" placeholder="Legal First Name" class="p-1.5 border bg-white rounded holder-first" required>
+                                <input type="text" placeholder="Legal Last Name" class="p-1.5 border bg-white rounded holder-last" required>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-gray-500 font-bold uppercase">Date of Birth (DOB Checking Fence)</label>
+                                <input type="date" class="p-1.5 border bg-white rounded w-full holder-dob" required>
+                            </div>
+                        </div>`;
+                }
+            }
+        }
+
+        function calculateExactAge(dobString) {
+            const birthDate = new Date(dobString);
+            const today = new Date();
+            let age = today.getFullYear() - birthDate.getFullYear();
+            const m = today.getMonth() - birthDate.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+                age--;
+            }
+            return age;
+        }
+
+        function finalizeManifestAndIssue() {
+            const elements = document.getElementById('manifest-inputs').children;
+            let currentTransactionTicketsPayload = [];
+            
+            // Loop through manifest inputs to validate compliance matching parameters
+            for(let i = 0; i < elements.length; i++) {
+                const el = elements[i];
+                const tierId = el.getAttribute('data-tier-id');
+                const tier = DB.ticketTypes.find(t => t.id === tierId);
+                const parentConcert = DB.concerts.find(c => c.id === tier.concertId);
+                
+                const firstName = el.querySelector('.holder-first').value.trim();
+                const lastName = el.querySelector('.holder-last').value.trim();
+                const dobVal = el.querySelector('.holder-dob').value;
+                
+                if(!firstName || !lastName || !dobVal) {
+                    alert("All required identity manifest data row matrix inputs must be completely saturated to clear compliance validation tests.");
+                    return;
+                }
+
+                // Compliance Gate: Cross check chronological age delta metrics
+                const actualAge = calculateExactAge(dobVal);
+                if (actualAge < tier.ageMin) {
+                    alert(`❌ Security Access Exception. Attendee "${firstName} ${lastName}" is checked at age [${actualAge}]. This fails validation parameters for tier "${tier.name}" which requires minimum age of ${tier.ageMin} Yrs.`);
+                    return;
+                }
+
+                // Inventory verification pass logic protection step checkpoints
+                if (tier.seats <= 0) {
+                    alert(`❌ Transaction allocation pool depletion error. The tier category target room pool for "${tier.name}" has hit capacity constraints midway through your workflow layout processing loop.`);
+                    return;
+                }
+
+                // Generate a fully unique 4-digit ID
+                let uniqueFourDigitString;
+                let loopsSecure = 0;
+                do {
+                    uniqueFourDigitString = Math.floor(Math.random() * 9000 + 1000).toString();
+                    loopsSecure++;
+                } while (DB.issuedTickets.some(t => t.ticketIdCode === uniqueFourDigitString) && loopsSecure < 10000);
+
+                currentTransactionTicketsPayload.push({
+                    ticketIdCode: uniqueFourDigitString,
+                    concertId: tier.concertId,
+                    concertName: parentConcert.name,
+                    concertDate: parentConcert.date,
+                    tierName: tier.name,
+                    tierId: tierId,
+                    holderFirstName: firstName,
+                    holderLastName: lastName,
+                    holderDob: dobVal,
+                    holderAgeCalculated: actualAge,
+                    isCheckedIn: false,
+                    checkInTimeLog: null
+                });
+            }
+
+            // Deduct seat quantities safely after everything is fully verified
+            currentTransactionTicketsPayload.forEach(ticket => {
+                const targetTier = DB.ticketTypes.find(t => t.id === ticket.tierId);
+                targetTier.seats -= 1;
+                DB.issuedTickets.push(ticket);
+            });
+
+            // Log total accounting parameters wrapper block record row
+            const baseRecordOrderId = 'TX_' + Date.now().toString().substring(7);
+            DB.purchases.push({
+                orderId: baseRecordOrderId,
+                timestamp: new Date().toISOString(),
+                totalPaid: runningTotalCalculated,
+                itemsTransactedCount: currentTransactionTicketsPayload.length
+            });
+
+            commitToDisk();
+            appendLog(`[Order Confirmed: ${baseRecordOrderId}] Issued ${currentTransactionTicketsPayload.length} credentials tokens. Pool capacities updated.`);
+            
+            // Render the tickets to the screen
+            renderPrintedTicketsLayout(currentTransactionTicketsPayload);
+
+            // Reset operational cart state data variables to clean vectors
+            currentCart = {};
+            runningTotalCalculated = 0;
+            document.getElementById('discount-val').value = "0";
+            document.getElementById('manifest-section').classList.add('hidden');
+            document.getElementById('lock-cart-btn').classList.remove('hidden');
+            
+            // Reset state views and push view matrix route target onto Tickets presentation layer tabs
+            loadPosTiers();
+            calculateCartTotal();
+            renderInventoryDashboard();
+            switchTab('tickets-tab');
+        }
+
+        function renderPrintedTicketsLayout(ticketsArray) {
+            const outputFrame = document.getElementById('ticket-printing-press');
+            if(ticketsArray.length === 0) {
+                outputFrame.innerHTML = `<div class="col-span-full text-center text-gray-400 py-12">Queue view empty.</div>`;
+                return;
+            }
+
+            let html = "";
+            ticketsArray.forEach(t => {
+                html += `
+                    <div class="bg-gradient-to-br from-gray-900 to-indigo-950 text-white p-6 rounded-xl border-l-8 border-emerald-500 shadow-md font-mono flex flex-col justify-between relative overflow-hidden">
+                        <div class="absolute -right-8 -bottom-8 w-24 h-24 bg-indigo-500/10 rounded-full"></div>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-start border-b border-indigo-800 pb-2">
+                                <div>
+                                    <span class="text-[10px] text-indigo-400 tracking-widest uppercase block">CONCERT ADMISSION TOKEN</span>
+                                    <h3 class="text-base font-black tracking-tight text-white">${t.concertName}</h3>
+                                </div>
+                                <div class="bg-emerald-500 text-gray-900 px-2 py-1 font-sans text-xs font-black rounded tracking-wider">
+                                    PASS ID: ${t.ticketIdCode}
+                                </div>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+                                <div>
+                                    <span class="text-[9px] text-gray-400 block uppercase">ATTENDEE NAME</span>
+                                    <span class="font-bold text-gray-200 truncate block">${t.holderLastName.toUpperCase()}, ${t.holderFirstName.toUpperCase()}</span>
+                                </div>
+                                <div>
+                                    <span class="text-[9px] text-gray-400 block uppercase">ACCESS ACCESS TIER</span>
+                                    <span class="font-bold text-amber-400 block truncate">${t.tierName}</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+                                <div>
+                                    <span class="text-[9px] text-gray-400 block uppercase">EVENT CALENDAR DATE</span>
+                                    <span class="text-gray-300 block text-[11px]">${t.concertDate}</span>
+                                </div>
+                                <div>
+                                    <span class="text-[9px] text-gray-400 block uppercase">DOB / VERIFIED AGE</span>
+                                    <span class="text-gray-300 block text-[11px]">${t.holderDob} (${t.holderAgeCalculated} Yrs)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-2 border-t border-dashed border-indigo-900 flex justify-between items-center text-[10px] text-indigo-300">
+                            <span>SYSTEM AUTH: VALIDATE ON GATE ENTRY</span>
+                            <span class="font-sans text-[9px] px-1 bg-indigo-900 text-indigo-200 rounded">STATUS: READY</span>
+                        </div>
+                    </div>`;
+            });
+            outputFrame.innerHTML = html;
+        }
+
+
+        // --- ACCESS CONTROL GATE & SEARCH OPERATIONS ---
+        function executeGateCheckIn() {
+            const selectedConcertId = document.getElementById('checkin-concert-select').value;
+            const enteredCode = document.getElementById('checkin-ticket-id').value.trim();
+            const feedbackBox = document.getElementById('checkin-feedback');
+            
+            feedbackBox.className = "p-3 rounded text-sm font-bold block ";
+            
+            if(!enteredCode) {
+                feedbackBox.classList.add('bg-red-100', 'text-red-800');
+                feedbackBox.innerText = "Please provide an explicit 4-digit token identifier sequence code.";
+                return;
+            }
+
+            // Search system space for exact parameter combination match rows
+            const ticket = DB.issuedTickets.find(t => t.ticketIdCode === enteredCode && t.concertId === selectedConcertId);
+
+            if(!ticket) {
+                feedbackBox.classList.add('bg-red-100', 'text-red-800');
+                feedbackBox.innerText = `❌ ACCESS DENIED: Ticket ID [${enteredCode}] was not found registered for the selected event schedule inside active logs databases. Check configuration inputs or run search engine queries.`;
+                appendLog(`Security Gate Reject Trace Event: ID input [${enteredCode}] lookup failure execution on target concert context index.`);
+                return;
+            }
+
+            if(ticket.isCheckedIn) {
+                feedbackBox.classList.add('bg-amber-100', 'text-amber-800');
+                feedbackBox.innerText = `⚠️ DUPLICATE ENTRY EXCEPTION: Security warning alerts triggered. Pass sequence [${enteredCode}] has already passed through access terminal rows. Prior validation stamp locked at entry window trace: ${ticket.checkInTimeLog}`;
+                appendLog(`Security Alert - Double Entry attempt blocked: Holder token ref [${enteredCode}] attempted re-entry step operations.`);
+                return;
+            }
+
+            // Flag and commit update properties matrices across storage state frameworks
+            const nowTime = new Date().toISOString().replace('T', ' ').substring(0,19);
+            ticket.isCheckedIn = true;
+            ticket.checkInTimeLog = nowTime;
+            commitToDisk();
+
+            feedbackBox.classList.add('bg-green-100', 'text-green-800');
+            feedbackBox.innerHTML = `✅ ACCESS GRANTED!<br>Attendee: ${ticket.holderFirstName.toUpperCase()} ${ticket.holderLastName.toUpperCase()}<br>Verified Entry Age Metrics: ${ticket.holderAgeCalculated} Years Old<br>Access Tier Classification: ${ticket.tierName}<br>Validation Timestamp Log Entry: ${nowTime}`;
+            
+            appendLog(`[Access Verified Gate Entry Pass] Token: ${ticket.ticketIdCode} cleared entry. Meta: ${ticket.holderFirstName} ${ticket.holderLastName} | Age: ${ticket.holderAgeCalculated} Yrs | Registered Check-In Matrix Timestamp: ${nowTime}`);
+        }
+
+        function lookupTicket(strategyId) {
+            const outBox = document.getElementById('search-results-box');
+            outBox.classList.remove('hidden');
+            outBox.innerHTML = "";
+            
+            let matchedElementsList = [];
+
+            if(strategyId === 1) {
+                // Strategy Alpha: First + Last matching sequence strings parameters logic rules execution paths
+                const fName = document.getElementById('search-f1').value.trim().toLowerCase();
+                const lName = document.getElementById('search-l1').value.trim().toLowerCase();
+                
+                if(!fName || !lName) {
+                    outBox.innerHTML = "❌ Strategy Alpha error parameters mismatch. Ensure First AND Last query string vectors are explicitly assigned text fields data values.";
+                    return;
+                }
+
+                matchedElementsList = DB.issuedTickets.filter(t => 
+                    t.holderFirstName.toLowerCase() === fName && 
+                    t.holderLastName.toLowerCase() === lName
+                );
+            } else if(strategyId === 2) {
+                // Strategy Beta: First Name combined precisely with chronological structural values
+                const fName = document.getElementById('search-f2').value.trim().toLowerCase();
+                const dobVal = document.getElementById('search-dob2').value;
+
+                if(!fName || !dobVal) {
+                    outBox.innerHTML = "❌ Strategy Beta requires both First Name input text fields AND exact structural Birthdate matching targets values saturated.";
+                    return;
+                }
+
+                matchedElementsList = DB.issuedTickets.filter(t => 
+                    t.holderFirstName.toLowerCase() === fName && 
+                    t.holderDob === dobVal
+                );
+            }
+
+            // Parse result array array logs into visible user dashboard lists fields row layout
+            if(matchedElementsList.length === 0) {
+                outBox.innerHTML = "🔍 No historical data records matched your lookup criteria fields parameters in active node registers logs database tables.";
+                return;
+            }
+
+            let htmlOutput = `<div class="font-bold text-gray-700 border-b pb-1 mb-1">Results Found (${matchedElementsList.length}):</div>`;
+            matchedElementsList.forEach(t => {
+                htmlOutput += `
+                    <div class="p-2 bg-white rounded border border-gray-200 shadow-sm space-y-1">
+                        <div class="flex justify-between text-indigo-700 font-bold">
+                            <span>🎫 PASS CODE: ${t.ticketIdCode}</span>
+                            <span>[${t.tierName}]</span>
+                        </div>
+                        <div>Holder: <strong>${t.holderLastName.toUpperCase()}, ${t.holderFirstName.toUpperCase()}</strong></div>
+                        <div class="text-[11px] text-gray-500">Event context maps to: "${t.concertName}" (${t.concertDate})</div>
+                        <div class="text-[10px] text-gray-400">Entry Check status: ${t.isCheckedIn ? `✅ Passed at entry timestamp log window ${t.checkInTimeLog}` : '❌ Not checked through gates yet.'}</div>
+                    </div>`;
+            });
+            outBox.innerHTML = htmlOutput;
+            appendLog(`Loss Prevention Archive Query parsed via Strategy ID: [${strategyId}]. Elements extracted total matches dimension depth size: ${matchedElementsList.length}`);
+        }
+
+        // Initialize Runtime Context Frame on Window load Event triggers automatically
+        window.onload = initStorageEngine;
+    </script>
+</body>
+</html>
